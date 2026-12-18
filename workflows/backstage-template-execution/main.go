@@ -18,7 +18,9 @@ import (
 	"time"
 
 	"github.com/dapr/durabletask-go/workflow"
+
 	dapr "github.com/dapr/go-sdk/client"
+	"github.com/stuttgart-things/dapr-workflows/backstage-template-execution/internal/ghauth"
 )
 
 var backstageClient = func() *http.Client {
@@ -580,9 +582,9 @@ func FetchGitHubRun(ctx workflow.ActivityContext) (any, error) {
 		return nil, fmt.Errorf("get input: %w", err)
 	}
 
-	token := os.Getenv("GITHUB_TOKEN")
-	if token == "" {
-		return nil, fmt.Errorf("GITHUB_TOKEN env var not set in worker process")
+	token, err := githubToken()
+	if err != nil {
+		return nil, err
 	}
 
 	apiURL := fmt.Sprintf(
@@ -1084,9 +1086,9 @@ func MergePullRequest(ctx workflow.ActivityContext) (any, error) {
 		return nil, fmt.Errorf("get input: %w", err)
 	}
 
-	token := os.Getenv("GITHUB_TOKEN")
-	if token == "" {
-		return nil, fmt.Errorf("GITHUB_TOKEN env var not set in worker process")
+	token, err := githubToken()
+	if err != nil {
+		return nil, err
 	}
 	return mergePR(in, token)
 }
@@ -1264,10 +1266,46 @@ func mergePR(in MergeInput, token string) (*MergeResult, error) {
 // MAIN
 // ─────────────────────────────────────────────────────────────────────────────
 
+// ghTokens hands out the worker's GitHub token: installation tokens of a
+// GitHub App when GITHUB_APP_ID, GITHUB_APP_INSTALLATION_ID and
+// GITHUB_APP_PRIVATE_KEY_FILE are set, else the static GITHUB_TOKEN. Set once
+// in main. An App token lives an hour, so it is minted per call (and cached),
+// never read once at start-up.
+var ghTokens ghauth.Source
+
+// githubToken returns a token for the GitHub API or an error naming what is
+// missing.
+func githubToken() (string, error) {
+	if ghTokens == nil {
+		return "", fmt.Errorf("no GitHub credentials in worker process: set GITHUB_APP_ID, GITHUB_APP_INSTALLATION_ID and GITHUB_APP_PRIVATE_KEY_FILE, or GITHUB_TOKEN")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	tok, err := ghTokens.Token(ctx)
+	if err != nil {
+		return "", fmt.Errorf("github token: %w", err)
+	}
+	return tok, nil
+}
+
 func main() {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
 		Level: slog.LevelInfo,
 	})))
+
+	src, _, err := ghauth.FromEnv()
+	if err != nil {
+		log.Fatalf("github credentials: %v", err)
+	}
+	ghTokens = src
+	switch src.(type) {
+	case *ghauth.App:
+		slog.Info("github auth", "mode", "app", "appID", os.Getenv(ghauth.EnvAppID))
+	case ghauth.Static:
+		slog.Info("github auth", "mode", "token")
+	default:
+		slog.Warn("github auth", "mode", "none", "effect", "watch and merge activities will fail")
+	}
 
 	r := workflow.NewRegistry()
 	if err := r.AddWorkflowN("GateAndMergeWorkflow", GateAndMergeWorkflow); err != nil {

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"path"
 	"strings"
 )
@@ -237,7 +236,16 @@ func dryRunDirectoryContents(entity map[string]interface{}) ([]dryRunFile, error
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", why, err)
 	}
-	files, err := fetchGitHubDir(loc, os.Getenv("GITHUB_TOKEN"))
+	// Optional: a public repo answers without one. Configured but failing is
+	// still an error -- an App that cannot mint is a broken worker, not an
+	// anonymous one.
+	token := ""
+	if ghTokens != nil {
+		if token, err = githubToken(); err != nil {
+			return nil, fmt.Errorf("%s: %w", why, err)
+		}
+	}
+	files, err := fetchGitHubDir(loc, token)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", why, err)
 	}

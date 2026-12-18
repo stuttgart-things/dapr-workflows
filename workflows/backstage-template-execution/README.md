@@ -21,10 +21,11 @@ You need **two shells**: one for the Dapr sidecar + worker, one to trigger runs.
 Export the required secrets, then start the worker under a Dapr sidecar.
 
 > **Important:** these env vars must be exported in the *same shell* that runs
-> `dapr run -- go run .`. The worker process reads `GITHUB_TOKEN` and
+> `dapr run -- go run .`. The worker process reads its GitHub credentials
+> (`GITHUB_TOKEN`, or the `GITHUB_APP_*` trio) once at start-up and
 > `BACKSTAGE_AUTH_TOKEN` at activity-execution time via `os.Getenv`, so if they
 > are only set in the trigger shell the workflow will fail with
-> `GITHUB_TOKEN env var not set in worker process`.
+> `no GitHub credentials in worker process`.
 
 ```bash
 export BACKSTAGE_AUTH_TOKEN='<backstage-service-token>'
@@ -242,11 +243,36 @@ a PR description.
 |---|---|---|
 | `BACKSTAGE_URL` | worker shell | Backstage base URL. Fallback when the workflow input omits `backstageURL` — see [Lab-agnostic inputs](#lab-agnostic-inputs) |
 | `BACKSTAGE_AUTH_TOKEN` | worker shell | Bearer token for Backstage scaffolder API |
-| `GITHUB_TOKEN` | worker shell | Used by `FetchGitHubRun` and `MergePullRequest` activities — see [GitHub token permissions](#github-token-permissions) |
+| `GITHUB_TOKEN` | worker shell | Used by `FetchGitHubRun` and `MergePullRequest` activities — see [GitHub token permissions](#github-token-permissions). Ignored when the `GITHUB_APP_*` trio is set |
+| `GITHUB_APP_ID` / `GITHUB_APP_INSTALLATION_ID` / `GITHUB_APP_PRIVATE_KEY_FILE` | worker shell (optional) | Authenticate as a GitHub App instead — see [GitHub App](#github-app). All three or none |
 | `BACKSTAGE_INSECURE_TLS` | worker shell (optional) | `true` to skip TLS verify |
 | `HOMERUN_PITCH_URL` | worker shell (optional) | omni-pitcher `/pitch`; empty = no homerun2/Teams checkpoints — see [homerun2](#homerun2) |
 | `HOMERUN_AUTH_TOKEN_FILE` / `HOMERUN_AUTH_TOKEN` | worker shell (optional) | omni-pitcher's bearer token; the file wins |
 | `DAPR_HTTP_PORT` | trigger shell | Must match `--dapr-http-port` from shell 1 (default `3500`) |
+
+### GitHub App
+
+Set `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID` and
+`GITHUB_APP_PRIVATE_KEY_FILE` (the PEM GitHub hands out, PKCS#1 or PKCS#8) and
+the worker authenticates as that App: it mints an installation token when it
+needs one and keeps it until five minutes before it expires. An installation
+token lives one hour, so it is never read once at start-up; a worker that runs
+for days keeps working. Same code as machinery-order-service
+(`internal/ghauth`, copied).
+
+Setting only some of the three stops the worker at start-up. The start-up log
+line `github auth` names the mode (`app`, `token` or `none`).
+
+The App needs, on every repository the templates open PRs in:
+
+| Permission | Access | Used by |
+|---|---|---|
+| Contents | Read and write | merging the PR, dry-run template content |
+| Pull requests | Read and write | finding and merging the PR |
+| Actions | Read | watching the workflow run |
+| Checks | Read | the merge gate (check-runs; no fallback needed) |
+
+Branch protection that restricts who may merge must list the App.
 
 ### GitHub token permissions
 

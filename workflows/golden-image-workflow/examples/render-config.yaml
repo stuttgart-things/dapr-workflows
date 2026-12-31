@@ -27,16 +27,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Only for this job: the runner's own dagger is shared with other jobs.
       - name: Install Dagger
-        uses: dagger/dagger-for-github@v6
-        with:
-          verb: call
-          module: .
-          args: >-
-            render-build-config
-            --environment=${{ inputs.environment }}
-            --os-profile=${{ inputs.os_profile }}
-            --overrides="${{ inputs.overrides }}"
+        shell: bash
+        env:
+          DAGGER_VERSION: "1.0.0"
+        run: |
+          curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR="$RUNNER_TEMP/bin" DAGGER_VERSION="$DAGGER_VERSION" sh
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Render config
+        shell: bash
+        run: |
+          dagger --progress plain call -m . \
+            render-build-config \
+            --environment="${{ inputs.environment }}" \
+            --os-profile="${{ inputs.os_profile }}" \
+            --overrides="${{ inputs.overrides }}" \
             export --path=rendered/
 
       - name: Upload rendered config

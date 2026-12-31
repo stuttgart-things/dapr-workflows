@@ -46,7 +46,7 @@ on:
         description: Dagger version
         required: false
         type: string
-        default: "0.20.0"
+        default: "1.0.0"
 
 permissions:
   contents: read
@@ -67,10 +67,14 @@ jobs:
           ref: ${{ inputs.branch }}
           fetch-depth: 0
 
+      # Only for this job: the runner's own dagger is shared with other jobs.
       - name: Install Dagger
-        uses: dagger/dagger-for-github@v7
-        with:
-          version: ${{ inputs.dagger-version }}
+        shell: bash
+        env:
+          DAGGER_VERSION: ${{ inputs.dagger-version }}
+        run: |
+          curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR="$RUNNER_TEMP/bin" DAGGER_VERSION="$DAGGER_VERSION" sh
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Find HCL build file
         id: find-hcl
@@ -90,15 +94,15 @@ jobs:
           VAULT_SECRET_ID: ${{ secrets.VAULT_SECRET_ID }}
           VAULT_TOKEN: ${{ secrets.VAULT_TOKEN }}
         run: |
-          PACKER_LOG=$(dagger call -m github.com/stuttgart-things/dagger/packer \
+          PACKER_LOG=$(dagger call -m github.com/stuttgart-things/dagger/packer@v1.0.0 \
             bake \
             --local-dir . \
             --build-path ${{ steps.find-hcl.outputs.hcl_file }} \
             --packer-version ${{ inputs.packer-version }} \
             --vault-addr ${{ secrets.VAULT_ADDR }} \
-            --vault-role-id env:VAULT_ROLE_ID \
-            --vault-secret-id env:VAULT_SECRET_ID \
-            --vault-token env:VAULT_TOKEN \
+            --vault-role-id env://VAULT_ROLE_ID \
+            --vault-secret-id env://VAULT_SECRET_ID \
+            --vault-token env://VAULT_TOKEN \
             --progress plain 2>&1 | tee /tmp/packer.log)
 
           TEMPLATE_NAME=$(grep -oP 'artifact \[\\]string\{"0", "id", "\K[^"]+' /tmp/packer.log || echo "")

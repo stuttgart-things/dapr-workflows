@@ -7,8 +7,8 @@ includes:
 dotenv: ['.env', '{{.HOME}}/.env']
 
 vars:
-  DAGGER_GO_MODULE: github.com/stuttgart-things/dagger/go@v0.103.0
-  DAGGER_TRIVY_MODULE: github.com/stuttgart-things/dagger/trivy@v0.103.0
+  DAGGER_GO_MODULE: github.com/stuttgart-things/dagger/go@v1.0.0
+  DAGGER_TRIVY_MODULE: github.com/stuttgart-things/dagger/trivy@v1.0.0
   KO_VERSION: 1c688bd6325d7b041fdc7d1be092f96054c35d39  # pragma: allowlist secret
 
 tasks:
@@ -23,7 +23,7 @@ tasks:
       vars: [SOURCE_CODE_DIR]
     vars:
       PROJECT: 'dapr-{{ base .SOURCE_CODE_DIR }}'
-      SECURE_GO_VERSION: '{{ .SECURE_GO_VERSION | default "2.24.6" }}'
+      SECURE_GO_VERSION: '{{ .SECURE_GO_VERSION | default "2.31.0" }}'
       REPORT: '/tmp/security-report-{{ .PROJECT }}.txt'
     cmds:
       - |
@@ -63,7 +63,7 @@ tasks:
     requires:
       vars: [SOURCE_CODE_DIR]
     vars:
-      SECURE_GO_VERSION: '{{ .SECURE_GO_VERSION | default "2.24.6" }}'
+      SECURE_GO_VERSION: '{{ .SECURE_GO_VERSION | default "2.31.0" }}'
     cmds:
       - task: security-scan
         vars:

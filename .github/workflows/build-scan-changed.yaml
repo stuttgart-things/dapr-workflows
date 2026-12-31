@@ -224,7 +224,7 @@ jobs:
     env:
       DAGGER_VERSION: "1.0.0"
       DAGGER_CRANE_MODULE: github.com/stuttgart-things/dagger/crane@v1.0.0
-      DAGGER_KCL_MODULE: github.com/stuttgart-things/dagger/kcl@v1.0.0
+      DAGGER_KCL_MODULE: github.com/stuttgart-things/dagger/kcl@v1.0.1
       RELEASE_TAG: ${{ needs.plan.outputs.release_tag }}
     steps:
       - uses: actions/checkout@v7

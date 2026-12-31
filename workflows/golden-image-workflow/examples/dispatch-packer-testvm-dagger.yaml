@@ -43,7 +43,7 @@ on:
         description: Dagger version
         required: false
         type: string
-        default: "0.20.0"
+        default: "1.0.0"
 
 permissions:
   contents: read
@@ -69,20 +69,26 @@ jobs:
           echo "VM_NAME=${VM_NAME}" >> $GITHUB_ENV
           echo "VM name: ${VM_NAME}"
 
+      # Only for this job: the runner's own dagger is shared with other jobs.
+      - name: Install Dagger
+        shell: bash
+        env:
+          DAGGER_VERSION: ${{ inputs.dagger-version }}
+        run: |
+          curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR="$RUNNER_TEMP/bin" DAGGER_VERSION="$DAGGER_VERSION" sh
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
       - name: Render test-vm terraform config
-        uses: dagger/dagger-for-github@v7
-        with:
-          version: ${{ inputs.dagger-version }}
-          verb: call
-          module: github.com/stuttgart-things/blueprints/vmtemplate
-          args: >-
-            render-build-config
-            --templates-dir ${{ env.TEMPLATES_DIR }}
-            --templates "test-vm.tf.tmpl,state.tf.tmpl"
-            --build-dir ${{ env.BUILD_DIR }}
-            --env-dir ${{ env.ENV_DIR }}
-            --variables-files "${{ env.ENV_FILE }},build-vars.yaml"
-            ${{ inputs.overrides && format('--overrides "{0}"', inputs.overrides) || '' }}
+        shell: bash
+        run: |
+          dagger --progress plain call -m github.com/stuttgart-things/blueprints/vmtemplate@v4.0.0 \
+            render-build-config \
+            --templates-dir ${{ env.TEMPLATES_DIR }} \
+            --templates "test-vm.tf.tmpl,state.tf.tmpl" \
+            --build-dir ${{ env.BUILD_DIR }} \
+            --env-dir ${{ env.ENV_DIR }} \
+            --variables-files "${{ env.ENV_FILE }},build-vars.yaml" \
+            ${{ inputs.overrides && format('--overrides "{0}"', inputs.overrides) || '' }} \
             export --path /tmp/test-vm-config/
 
       - name: Copy SOPS secrets to terraform dir
@@ -91,53 +97,47 @@ jobs:
           echo "Copied SOPS secrets for ${{ inputs.lab }}"
 
       - name: Create and test VM
-        uses: dagger/dagger-for-github@v7
+        shell: bash
         env:
           SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        with:
-          version: ${{ inputs.dagger-version }}
-          verb: call
-          module: github.com/stuttgart-things/blueprints/vm
-          args: >-
-            bake-local
-            --terraform-dir /tmp/test-vm-config
-            --operation apply
-            --variables "vm_name=${{ env.VM_NAME }},vsphere_vm_template=${{ inputs.template-name }}"
-            --encrypted-file /tmp/test-vm-config/terraform.tfvars.enc.json
-            --sops-key env:SOPS_AGE_KEY
-            --aws-access-key-id env:AWS_ACCESS_KEY_ID
-            --aws-secret-access-key env:AWS_SECRET_ACCESS_KEY
-            ${{ inputs.test-playbooks && format('--ansible-playbooks {0}', inputs.test-playbooks) || '' }}
-            --terraform-max-retries 5
-            --terraform-retry-delay 30
-            --ansible-inventory-type default
-            --ansible-wait-timeout 30
+        run: |
+          dagger --progress plain call -m github.com/stuttgart-things/blueprints/vm@v4.0.0 \
+            bake-local \
+            --terraform-dir /tmp/test-vm-config \
+            --operation apply \
+            --variables "vm_name=${{ env.VM_NAME }},vsphere_vm_template=${{ inputs.template-name }}" \
+            --encrypted-file /tmp/test-vm-config/terraform.tfvars.enc.json \
+            --sops-key env://SOPS_AGE_KEY \
+            --aws-access-key-id env://AWS_ACCESS_KEY_ID \
+            --aws-secret-access-key env://AWS_SECRET_ACCESS_KEY \
+            ${{ inputs.test-playbooks && format('--ansible-playbooks {0}', inputs.test-playbooks) || '' }} \
+            --terraform-max-retries 5 \
+            --terraform-retry-delay 30 \
+            --ansible-inventory-type default \
+            --ansible-wait-timeout 30 \
             export --path /tmp/test-vm-result/
 
       - name: Destroy test VM
         if: always()
-        uses: dagger/dagger-for-github@v7
+        shell: bash
         env:
           SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        with:
-          version: ${{ inputs.dagger-version }}
-          verb: call
-          module: github.com/stuttgart-things/blueprints/vm
-          args: >-
-            bake-local
-            --terraform-dir /tmp/test-vm-config
-            --operation destroy
-            --variables "vm_name=${{ env.VM_NAME }},vsphere_vm_template=${{ inputs.template-name }}"
-            --encrypted-file /tmp/test-vm-config/terraform.tfvars.enc.json
-            --sops-key env:SOPS_AGE_KEY
-            --aws-access-key-id env:AWS_ACCESS_KEY_ID
-            --aws-secret-access-key env:AWS_SECRET_ACCESS_KEY
-            --terraform-max-retries 5
-            --terraform-retry-delay 30
+        run: |
+          dagger --progress plain call -m github.com/stuttgart-things/blueprints/vm@v4.0.0 \
+            bake-local \
+            --terraform-dir /tmp/test-vm-config \
+            --operation destroy \
+            --variables "vm_name=${{ env.VM_NAME }},vsphere_vm_template=${{ inputs.template-name }}" \
+            --encrypted-file /tmp/test-vm-config/terraform.tfvars.enc.json \
+            --sops-key env://SOPS_AGE_KEY \
+            --aws-access-key-id env://AWS_ACCESS_KEY_ID \
+            --aws-secret-access-key env://AWS_SECRET_ACCESS_KEY \
+            --terraform-max-retries 5 \
+            --terraform-retry-delay 30 \
             export --path /tmp/test-vm-destroyed/
 
       - name: Summary

@@ -36,7 +36,7 @@ on:
         description: Dagger version
         required: false
         type: string
-        default: "0.20.0"
+        default: "1.0.0"
 
 permissions:
   contents: read
@@ -67,62 +67,62 @@ jobs:
           echo "VCENTER_USER=${VCENTER_USER}" >> $GITHUB_ENV
           echo "VCENTER_PASSWORD=${VCENTER_PASSWORD}" >> $GITHUB_ENV
 
+      # Only for this job: the runner's own dagger is shared with other jobs.
+      - name: Install Dagger
+        shell: bash
+        env:
+          DAGGER_VERSION: ${{ inputs.dagger-version }}
+        run: |
+          curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR="$RUNNER_TEMP/bin" DAGGER_VERSION="$DAGGER_VERSION" sh
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
       - name: Rename template to golden image name
-        uses: dagger/dagger-for-github@v7
+        shell: bash
         env:
           VCENTER_FQDN: ${{ env.VCENTER_FQDN }}
           VCENTER_USER: ${{ env.VCENTER_USER }}
           VCENTER_PASSWORD: ${{ env.VCENTER_PASSWORD }}
-        with:
-          version: ${{ inputs.dagger-version }}
-          verb: call
-          module: github.com/stuttgart-things/dagger/packer
-          args: >-
-            vcenteroperation
-            --operation rename
-            --vcenter env:VCENTER_FQDN
-            --username env:VCENTER_USER
-            --password env:VCENTER_PASSWORD
-            --source "${{ inputs.build-folder }}/${{ inputs.template-name }}"
+        run: |
+          dagger --progress plain call -m github.com/stuttgart-things/dagger/packer@v1.0.0 \
+            vcenteroperation \
+            --operation rename \
+            --vcenter env://VCENTER_FQDN \
+            --username env://VCENTER_USER \
+            --password env://VCENTER_PASSWORD \
+            --source "${{ inputs.build-folder }}/${{ inputs.template-name }}" \
             --target "${{ inputs.target-name }}"
 
       - name: Delete existing golden image (if exists)
         continue-on-error: true
-        uses: dagger/dagger-for-github@v7
+        shell: bash
         env:
           VCENTER_FQDN: ${{ env.VCENTER_FQDN }}
           VCENTER_USER: ${{ env.VCENTER_USER }}
           VCENTER_PASSWORD: ${{ env.VCENTER_PASSWORD }}
-        with:
-          version: ${{ inputs.dagger-version }}
-          verb: call
-          module: github.com/stuttgart-things/dagger/packer
-          args: >-
-            vcenteroperation
-            --operation delete
-            --vcenter env:VCENTER_FQDN
-            --username env:VCENTER_USER
-            --password env:VCENTER_PASSWORD
-            --source "${{ inputs.golden-folder }}/${{ inputs.target-name }}"
+        run: |
+          dagger --progress plain call -m github.com/stuttgart-things/dagger/packer@v1.0.0 \
+            vcenteroperation \
+            --operation delete \
+            --vcenter env://VCENTER_FQDN \
+            --username env://VCENTER_USER \
+            --password env://VCENTER_PASSWORD \
+            --source "${{ inputs.golden-folder }}/${{ inputs.target-name }}" \
             --target template
 
       - name: Move template to golden image folder
-        uses: dagger/dagger-for-github@v7
+        shell: bash
         env:
           VCENTER_FQDN: ${{ env.VCENTER_FQDN }}
           VCENTER_USER: ${{ env.VCENTER_USER }}
           VCENTER_PASSWORD: ${{ env.VCENTER_PASSWORD }}
-        with:
-          version: ${{ inputs.dagger-version }}
-          verb: call
-          module: github.com/stuttgart-things/dagger/packer
-          args: >-
-            vcenteroperation
-            --operation move
-            --vcenter env:VCENTER_FQDN
-            --username env:VCENTER_USER
-            --password env:VCENTER_PASSWORD
-            --source "${{ inputs.build-folder }}/${{ inputs.target-name }}"
+        run: |
+          dagger --progress plain call -m github.com/stuttgart-things/dagger/packer@v1.0.0 \
+            vcenteroperation \
+            --operation move \
+            --vcenter env://VCENTER_FQDN \
+            --username env://VCENTER_USER \
+            --password env://VCENTER_PASSWORD \
+            --source "${{ inputs.build-folder }}/${{ inputs.target-name }}" \
             --target "${{ inputs.golden-folder }}"
 
       - name: Summary

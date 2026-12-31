@@ -127,10 +127,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    uses: stuttgart-things/github-workflow-templates/.github/workflows/call-dagger-security-scan.yaml@15bb803fd72658fda50120f8a566d5594061e6ee # v1.2.0
+    uses: stuttgart-things/github-workflow-templates/.github/workflows/call-dagger-security-scan.yaml@0c3573cede410d6f5644a2017a88328e4f4951f2 # v3.0.0
     with:
       working-directory: workflows/${{ matrix.dir }}
       artifact-name: security-report-${{ matrix.dir }}
+      # The template's default (2.24.6) ships Go 1.26.0; go.mod wants >= 1.26.10,
+      # so gosec scanned zero files.
+      secure-go-version: 2.31.0
 
   unit-test:
     name: Unit test ${{ matrix.dir }}
@@ -169,7 +172,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    uses: stuttgart-things/github-workflow-templates/.github/workflows/call-dagger-ko-build.yaml@15bb803fd72658fda50120f8a566d5594061e6ee # v1.2.0
+    uses: stuttgart-things/github-workflow-templates/.github/workflows/call-dagger-ko-build.yaml@0c3573cede410d6f5644a2017a88328e4f4951f2 # v3.0.0
     with:
       working-directory: workflows/${{ matrix.dir }}
       # ko image = Go toolchain (GOTOOLCHAIN=local). The template's default
@@ -186,7 +189,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    uses: stuttgart-things/github-workflow-templates/.github/workflows/call-dagger-trivy-image-scan.yaml@15bb803fd72658fda50120f8a566d5594061e6ee # v1.2.0
+    uses: stuttgart-things/github-workflow-templates/.github/workflows/call-dagger-trivy-image-scan.yaml@0c3573cede410d6f5644a2017a88328e4f4951f2 # v3.0.0
     with:
       image-ref-artifact: image-ref-${{ matrix.dir }}
       artifact-name: trivy-report-${{ matrix.dir }}
@@ -219,9 +222,9 @@ jobs:
       contents: read
       packages: write
     env:
-      DAGGER_VERSION: "0.21.9"
-      DAGGER_CRANE_MODULE: github.com/stuttgart-things/dagger/crane@v0.129.4
-      DAGGER_KCL_MODULE: github.com/stuttgart-things/dagger/kcl@v0.129.4
+      DAGGER_VERSION: "1.0.0"
+      DAGGER_CRANE_MODULE: github.com/stuttgart-things/dagger/crane@v1.0.0
+      DAGGER_KCL_MODULE: github.com/stuttgart-things/dagger/kcl@v1.0.0
       RELEASE_TAG: ${{ needs.plan.outputs.release_tag }}
     steps:
       - uses: actions/checkout@v7
@@ -259,7 +262,7 @@ jobs:
             --target "${{ matrix.ghcr_repo }}:${RELEASE_TAG}" \
             --target-registry ghcr.io \
             --target-username "${{ github.actor }}" \
-            --target-password env:REGISTRY_PASSWORD \
+            --target-password env://REGISTRY_PASSWORD \
             --platform linux/amd64 \
             --progress plain
 
@@ -297,15 +300,15 @@ jobs:
             --parameters "imageRepo=${{ matrix.ghcr_repo }},imageTag=${RELEASE_TAG}" \
             --address "${{ matrix.kustomize_repo }}" \
             --tag "${RELEASE_TAG}" \
-            --user env:GITHUB_USER \
-            --password env:GITHUB_TOKEN \
+            --user env://GITHUB_USER \
+            --password env://GITHUB_TOKEN \
             --progress plain
 
       # A push proves the bytes arrived, not that they are usable. Pull the
       # artifact back and parse it.
       - name: Verify the pushed base
         if: steps.deploy.outputs.kcl == 'true'
-        uses: stuttgart-things/github-workflow-templates/actions/verify-kustomize-base@15bb803fd72658fda50120f8a566d5594061e6ee # v1.2.0
+        uses: stuttgart-things/github-workflow-templates/actions/verify-kustomize-base@0c3573cede410d6f5644a2017a88328e4f4951f2 # v3.0.0
         with:
           artifact-ref: ${{ matrix.kustomize_repo }}:${{ needs.plan.outputs.release_tag }}
           registry-token: ${{ secrets.GITHUB_TOKEN }}

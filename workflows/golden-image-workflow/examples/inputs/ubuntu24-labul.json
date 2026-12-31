@@ -14,14 +14,14 @@
     "overrides": "",
     "createPr": "true",
     "renderOnly": "false",
-    "daggerVersion": "0.20.0",
+    "daggerVersion": "1.0.0",
     "runner": "dagger-labul"
   },
   "packer": {
     "workflowFile": "dispatch-packer-build-dagger.yaml",
     "packerVersion": "1.13.1",
     "runner": "dagger-labul",
-    "daggerVersion": "0.20.0"
+    "daggerVersion": "1.0.0"
   },
   "testVM": {
     "enabled": true,
@@ -29,7 +29,7 @@
     "testPlaybooks": "",
     "overrides": "",
     "runner": "dagger-labul",
-    "daggerVersion": "0.20.0"
+    "daggerVersion": "1.0.0"
   },
   "promotion": {
     "enabled": true,

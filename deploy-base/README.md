@@ -91,7 +91,7 @@ The fix is `--subpath`: mount the repo root and let `kcl` cd into the
 sub-package, so the relative dep resolves.
 
 ```bash
-dagger call -m github.com/stuttgart-things/dagger/kcl@v0.129.4 \
+dagger call -m github.com/stuttgart-things/dagger/kcl@v1.0.0 \
   render-kustomize-base \
   --source . \
   --subpath workflows/backstage-template-execution/deploy \

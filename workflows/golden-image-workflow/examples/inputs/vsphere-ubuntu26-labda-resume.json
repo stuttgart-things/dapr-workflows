@@ -15,7 +15,7 @@
     "workflowFile": "dispatch-packer-build-dagger.yaml",
     "packerVersion": "1.15.1",
     "runner": "dagger-labda",
-    "daggerVersion": "0.20.6"
+    "daggerVersion": "1.0.0"
   },
   "promotion": {
     "workflowFile": "dispatch-packer-movetemplate.yaml",

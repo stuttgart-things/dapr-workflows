@@ -5,7 +5,7 @@ go 1.26.10
 require (
 	github.com/dapr/durabletask-go v0.16.0
 	github.com/dapr/go-sdk v1.16.0
-	github.com/go-jose/go-jose/v4 v4.1.4
+	github.com/go-jose/go-jose/v4 v4.1.9
 )
 
 require (
